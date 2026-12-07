@@ -1,0 +1,23 @@
+[project]
+name = "home-credit-risk-scorecard"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.165.2",
+    "lightgbm>=4.7.0",
+    "mlflow>=3.18.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.9.1",
+    "shap>=0.54.1",
+    "uvicorn>=0.56.0",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
