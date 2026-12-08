@@ -37,7 +37,7 @@ Estimate a **calibrated Probability of Default (PD)** for mass retail loan appli
 | R7 | The app displays the calibrated PD. Reason codes come from the raw log-odds (SHAP for LGBM, points for the scorecard) |
 | R8 | `application_test` comes from the same period → expect low drift. An optional, clearly labelled synthetic stress scenario demonstrates alerting |
 | R9 / Q3 | **Fair-lending, option A:** `CODE_GENDER`, `NAME_FAMILY_STATUS` and `CNT_CHILDREN` are **excluded from the model** but used for disparate-impact monitoring. **Age is kept**, as a banded WoE characteristic with documented justification |
-| Q1 | **Databricks Free Edition** for Bronze → Silver → Gold. Gold is exported and the **model is trained locally**. Serving is **FastAPI + Gradio in Docker**. CI/CD runs on **GitHub Actions** |
+| Q1 | **100% Local** (DuckDB + Parquet for Bronze → Silver → Gold, local MLflow, local training). Serving is **FastAPI + Gradio in Docker**. CI/CD runs on **GitHub Actions** |
 | Q2 | **Single model with an explicit "No history" bin**, plus `HAS_BUREAU_HISTORY` / `HAS_INTERNAL_HISTORY` flags. Missing aggregates are never zero-filled |
 | OQ1 | **Local MLflow** (SQLite). The winning model gets the `@champion` alias, is exported, and is **baked into the Docker image** |
 | D1 | 80/20 stratified dev/holdout split, seed 42 |
@@ -57,21 +57,19 @@ Estimate a **calibrated Probability of Default (PD)** for mass retail loan appli
 
 ```mermaid
 flowchart LR
-  K["Kaggle CSVs (8 tables + dictionary)"] -->|"databricks fs cp"| V["UC Volume: raw/"]
-  subgraph DBX["Databricks Free Edition (serverless)"]
-    V --> B["bronze.* (raw Delta)"]
-    B --> SP["silver.split_manifest (dev/holdout)"]
-    B --> S["silver.* (clean)"]
-    S --> G["gold.applicant_features (1 row per SK_ID_CURR, no TARGET)"]
-    S --> L["gold.labels"]
-    G --> X["Parquet export + MANIFEST.json"]
-    L --> X
-    SP --> X
+  K["Kaggle CSVs (8 tables + dictionary)"] -->|"data/raw/"| B["bronze/*.parquet (raw, explicit schema)"]
+  subgraph ETL["Local ETL (DuckDB + Parquet)"]
+    B --> SP["silver/split_manifest.parquet (dev/holdout)"]
+    B --> S["silver/*.parquet (clean)"]
+    S --> G["gold/model_features.parquet (1 row per SK_ID_CURR, no TARGET)"]
+    S --> FA["gold/fairness_audit_slice.parquet"]
+    S --> L["gold/labels.parquet"]
   end
-  X -->|"databricks fs cp"| LOC["Local data/gold/vN/"]
-  subgraph LOCAL["Local laptop"]
-    LOC --> T["Train: WoE scorecard + LightGBM challenger"]
-    T --> MF["MLflow (SQLite) -> @champion"]
+  G --> T["Train: WoE scorecard + LightGBM challenger"]
+  L --> T
+  SP --> T
+  subgraph LOCAL["Local MLflow (SQLite)"]
+    T --> MF["mlflow.db -> @champion"]
     MF --> EXP["models/champion/ (exported)"]
   end
   subgraph SERVE["Docker image"]
@@ -83,8 +81,8 @@ flowchart LR
 
 | Platform | Responsibility |
 |---|---|
-| Databricks Free Edition | Ingest, data-quality checks, dev/holdout split, Silver, Gold, Parquet export. Notebooks synced from GitHub through a **Git folder** |
-| Local (uv, Python 3.13) | Dev-only EDA, model training and CV, calibration, MLflow tracking, champion selection, holdout evaluation |
+| Local ETL (DuckDB + Parquet) | Ingest `data/raw/`, data-quality checks, dev/holdout split, Silver, Gold (`data/gold/v1/`) |
+| Local ML (uv, Python 3.13) | Dev-only EDA, model training and CV, calibration, MLflow tracking, champion selection, holdout evaluation |
 | Docker | FastAPI scoring API + Gradio UI. Model baked in; Gold lookup snapshot mounted at runtime |
 | GitHub Actions | Ruff, pytest, Docker build, container smoke test (`/health` + score on a synthetic fixture) |
 
@@ -98,26 +96,38 @@ flowchart LR
 home-credit-risk-scorecard/
 ├── conf/
 │   └── config.yaml            # paths, seed, split ratio, feature list, protected attrs, business params
-├── databricks/                # notebooks run on Databricks (thin; logic lives in src/)
-│   ├── 01_bronze_ingest.py    # Volume CSV → bronze Delta with explicit schemas
-│   ├── 02_split_silver.py     # split manifest FIRST, then Silver cleaning + DQ checks
-│   └── 03_gold_export.py      # aux aggregates + app features → gold + Parquet export + manifest
-├── src/hcrisk/                # one installable package
-│   ├── app_features.py        # PURE pandas: application cleaning + ratios (used by Databricks AND the API)
-│   ├── aggregations.py        # Spark SQL: bureau + internal GROUP BY SK_ID_CURR (Databricks only)
-│   ├── data.py                # load Gold export, verify MANIFEST, return dev/holdout (holdout locked)
-│   ├── woe.py                 # in-fold WoE binning + IV report
-│   ├── scorecard.py           # LR on WoE + points scaling + scorecard table
-│   ├── challenger.py          # LightGBM pipeline + tuning + calibration
-│   ├── evaluate.py            # metrics, reliability curve, P&L cutoff optimizer
-│   ├── explain.py             # reason codes (points or SHAP) → plain English
-│   ├── monitoring.py          # PSI / CSI with frozen reference bins + disparate-impact table
-│   ├── model.py               # MLflow pyfunc: features → PD → score → tier → reasons
-│   └── train.py               # CLI: CV, fit, log to MLflow, register, export champion
-├── app/
-│   ├── main.py                # FastAPI: /health, /score (CSV), /applicant/{id}; mounts Gradio at /ui
-│   ├── ui.py                  # Gradio: batch upload + cutoff sliders + tier mix; applicant drill-down
-│   └── schemas.py             # pydantic input contract (application_* columns minus TARGET)
+├── data/
+│   ├── raw/                   # untouched Kaggle CSVs (git-ignored)
+│   ├── bronze/                # schema-enforced Parquet (git-ignored)
+│   ├── silver/                # split_manifest + cleaned Parquet + DQ report (git-ignored)
+│   └── gold/                  # model_features, labels, fairness_audit_slice + MANIFEST.json (git-ignored)
+├── scripts/
+│   ├── run_etl.py             # CLI entrypoint: Bronze → Split/Silver → Gold
+│   └── run_train.py           # CLI entrypoint: train scorecard + challenger, log to MLflow
+├── src/
+│   ├── data/
+│   │   ├── bronze.py          # DuckDB/Parquet: data/raw/ CSV → bronze/*.parquet (explicit schemas)
+│   │   ├── silver.py          # DuckDB/Parquet: split manifest FIRST, then Silver rules + DQ checks
+│   │   └── load_data.py       # load Gold, verify MANIFEST, return dev/holdout (holdout locked)
+│   ├── features/
+│   │   ├── app_features.py    # PURE pandas: application cleaning + ratios (used by Gold AND API)
+│   │   ├── aggregations.py    # DuckDB SQL: bureau + internal GROUP BY SK_ID_CURR
+│   │   └── build_gold.py      # DuckDB/Parquet: join onto spine → gold/*.parquet + MANIFEST.json
+│   ├── models/
+│   │   ├── woe.py             # in-fold WoE binning + IV report
+│   │   ├── scorecard.py       # LR on WoE + points scaling + scorecard table
+│   │   ├── challenger.py      # LightGBM pipeline + tuning + calibration
+│   │   ├── evaluate.py        # metrics, reliability curve, P&L cutoff optimizer
+│   │   ├── explain.py         # reason codes (points or SHAP) → plain English
+│   │   ├── monitoring.py      # PSI / CSI with frozen reference bins + disparate-impact table
+│   │   └── train.py           # CV, fit, log to MLflow, register, export champion
+│   ├── serving/
+│   │   ├── model.py           # MLflow pyfunc: features → PD → score → tier → reasons
+│   │   └── schemas.py         # pydantic input contract (application_* columns minus TARGET)
+│   └── app/
+│       ├── main.py            # FastAPI: /health, /score (CSV), /applicant/{id}; mounts Gradio at /ui
+│       └── ui.py              # Gradio: batch upload + cutoff sliders + tier mix; applicant drill-down
+├── models/champion/           # exported MLflow model (small, committed; no data inside)
 ├── notebooks/
 │   └── eda_dev_only.ipynb     # EDA on dev split only
 ├── tests/
@@ -127,7 +137,7 @@ home-credit-risk-scorecard/
 │   ├── test_woe_scorecard.py
 │   ├── test_monitoring.py
 │   └── test_api.py            # contract + parity + /health
-├── models/champion/           # exported MLflow model (small, committed; no data inside)
+├── visuals/                   # EDA, reliability, & drift figures
 ├── docs/
 │   ├── architecture.md        # this file
 │   └── model_card.md          # Day 7: data, method, performance, limitations, fairness
@@ -139,7 +149,7 @@ home-credit-risk-scorecard/
 
 **Rules:** each module stays under about 150 lines. All tunables live in `conf/config.yaml`, with no magic numbers. `data/` and `mlflow.db` / `mlruns/` stay git-ignored.
 
-**Dependencies to add on Day 1** (👤 approve): `pyyaml`, `pyarrow`, `optbinning`, `gradio`, `matplotlib`, `python-multipart`. Tooling outside the venv: Databricks CLI, Kaggle CLI, Docker Desktop.
+**Dependencies to add on Day 1** (👤 approve): `duckdb`, `pyyaml`, `pyarrow`, `optbinning`, `gradio`, `matplotlib`, `python-multipart`. Tooling outside the venv: Kaggle CLI, Docker Desktop.
 
 ---
 
@@ -168,7 +178,7 @@ Aggregates use only records from before the application (`DAYS_*` / `MONTHS_BALA
 
 ### Preventing train-serve skew
 
-1. **One code path for application features.** `hcrisk.app_features` is pure pandas. Databricks calls it through `applyInPandas` to build Gold, and the API calls the **same function** on uploaded CSVs.
+1. **One code path for application features.** `hcrisk.app_features` is pure pandas. `build_gold.py` calls it to build Gold, and the API calls the **same function** on uploaded CSVs.
 2. **Everything fitted lives inside the model.** Imputation, WoE bins, the calibrator, score scaling and tier cutoffs ship inside the MLflow pyfunc. The app never refits anything.
 3. **Input contract.** Pydantic validates uploaded CSVs against the `application_*` schema (no `TARGET`). Missing or wrongly typed columns are rejected.
 4. **History lookup.** Bureau and internal aggregates are looked up by `SK_ID_CURR` in the mounted Gold snapshot. Applicants who aren't found go down the same **"No history"** path as in training. The output includes `history_status`.
@@ -198,7 +208,7 @@ Aggregates use only records from before the application (`DAYS_*` / `MONTHS_BALA
 | # | Check | Verified by |
 |---|---|---|
 | L1 | Split is the **first** operation on `application_train`, stratified 80/20, seed 42, before any EDA | `silver.split_manifest` + hash in MANIFEST |
-| L2 | Dev ∩ holdout = ∅. Union = all train IDs. Default-rate gap < 0.2 pp | Databricks DQ check + `data.py` assertion |
+| L2 | Dev ∩ holdout = ∅. Union = all train IDs. Default-rate gap < 0.2 pp | Silver DQ check + `data.py` assertion |
 | L3 | `application_test` is used only for inference, drift checks and the demo | Code review |
 | L4 | EDA and IV previews read **dev only** | Notebook uses `data.load_dev()` |
 | L5 | Silver/Gold rules are fixed and stateless (no quantile capping, scaling or imputation) | Review + `test_app_features.py` |
@@ -218,7 +228,7 @@ Aggregates use only records from before the application (`DAYS_*` / `MONTHS_BALA
 |---|---|
 | Business inputs (LGD, margin, referral cost, capacity), cutoffs, scaling | Drafting modules and tests from this spec |
 | Feature and fairness policy, champion sign-off | Refactors, docstrings, model card / README drafts |
-| Databricks, Kaggle and GitHub account actions and secrets | Running ruff and pytest, fixing failures |
+| Kaggle and GitHub account actions and secrets | Running ruff and pytest, fixing failures |
 | **Unlocking the holdout** | First-pass PR review and leakage-pattern scan |
 | Merging PRs | CI and Docker config |
 
@@ -233,20 +243,19 @@ Aggregates use only records from before the application (`DAYS_*` / `MONTHS_BALA
 ### Day 1: Setup, Bronze, Split, Silver
 | Step | Owner | Task | Done when |
 |---|---|---|---|
-| 1.1 | 👤 | Create the Databricks Free Edition workspace, catalog `home_credit` with schemas `bronze/silver/gold`, and Volume `raw`. Install the Databricks and Kaggle CLIs | `databricks fs ls` works |
-| 1.2 | 👤 | Download the Kaggle data and `databricks fs cp` it to the Volume. Link the repo as a Databricks Git folder | 9 files in the Volume |
-| 1.3 | 🤖 | Scaffold the repo (§4), `config.yaml`, ruff/pytest config, CI skeleton. Add the approved dependencies | CI is green |
-| 1.4 | 🤖 | `01_bronze_ingest.py` with explicit schemas and row-count reconciliation | Bronze counts = CSV counts |
-| 1.5 | 🤖 | `02_split_silver.py`: split manifest **first**, then the Silver rules (§5) and DQ checks | L1 and L2 pass |
-| 1.6 | 👤 | Review the DQ output and approve the Silver rules | Merged PR |
+| 1.1 | 👤 | Download the 8 CSVs + data dictionary into `data/raw/` | 9 files in `data/raw/` |
+| 1.2 | 🤖 | Scaffold the repo (§4), `config.yaml`, ruff/pytest config, CI skeleton. Add the approved dependencies | CI is green |
+| 1.3 | 🤖 | `bronze.py` with explicit schemas and row-count reconciliation | Bronze counts = CSV counts |
+| 1.4 | 🤖 | `silver.py`: split manifest **first**, then the Silver rules (§5) and DQ checks | L1 and L2 pass |
+| 1.5 | 👤 | Run Bronze & Silver locally, review the DQ output, approve the Silver rules | Merged PR |
 
 ### Day 2: Gold Features & Export
 | Step | Owner | Task | Done when |
 |---|---|---|---|
 | 2.1 | 🤖 | `app_features.py` (pure pandas) + `test_app_features.py` on fixtures | Tests pass locally |
 | 2.2 | 🤖 | `aggregations.py`: bureau + internal Spark SQL (R4 roll-up, 12-month windows, has-history flags) | Hand-checked on a sample of 5 IDs |
-| 2.3 | 🤖 | `03_gold_export.py`: join onto the application spine, write Gold + labels, Parquet + `MANIFEST.json` | One row per ID, no TARGET |
-| 2.4 | 👤 | Run on Databricks, download to `data/gold/v1/`, spot-check 5 applicants | `data.py` manifest check passes |
+| 2.3 | 🤖 | `build_gold.py`: join onto the application spine, write `gold/*.parquet` + `MANIFEST.json` | One row per ID, no TARGET |
+| 2.4 | 👤 | Run Gold build locally to `data/gold/v1/`, spot-check 5 applicants | `data.py` manifest check passes |
 
 ### Day 3: Dev-Only EDA & WoE Scorecard
 | Step | Owner | Task | Done when |
@@ -297,7 +306,7 @@ Aggregates use only records from before the application (`DAYS_*` / `MONTHS_BALA
 |---|---|
 | No out-of-time validation (R2) | Stated in the model card. Out-of-sample holdout only |
 | Free Edition compute quota and serverless limits | Small notebooks, simple Spark SQL, Gold exported once per version |
-| Pandas version difference between Databricks serverless and local | `app_features.py` uses only basic pandas/numpy. Spot-check parity on the export (step 2.4) |
+| Local pandas/DuckDB type mismatch | `app_features.py` uses only basic pandas/numpy. Spot-check parity on `data/gold/v1/` (step 2.4) |
 | Low measured drift (R8) | Report it honestly. Optional labelled synthetic stress demo |
 | Age is a sensitive attribute | Banded, justification documented, monitored in the fairness table |
 | Kaggle data redistribution | No data or derived snapshots in git, CI or images |

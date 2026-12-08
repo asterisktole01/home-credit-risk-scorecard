@@ -1,0 +1,37 @@
+paths:
+  raw_dir: data/raw
+  bronze_dir: data/bronze
+  silver_dir: data/silver
+  gold_dir: data/gold
+  models_dir: models
+  mlflow_tracking_uri: sqlite:///mlflow.db
+
+split:
+  seed: 42
+  holdout_ratio: 0.20
+  stratify_col: TARGET
+  id_col: SK_ID_CURR
+
+fairness:
+  protected_attributes:
+    - CODE_GENDER
+    - NAME_FAMILY_STATUS
+    - CNT_CHILDREN
+  monitored_also:
+    - AGE_YEARS
+  min_air: 0.80
+
+scorecard:
+  base_score: 600
+  base_odds: 50.0
+  pdo: 20
+
+business:
+  lgd: null            # To be supplied by human before Day 5
+  interest_margin: null
+  referral_cost: null
+  referral_capacity: null
+
+monitoring:
+  psi_warn: 0.10
+  psi_action: 0.25

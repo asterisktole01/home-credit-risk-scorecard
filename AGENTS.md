@@ -19,7 +19,7 @@ This file governs all AI coding agents operating in this repository. The goal is
 - **Data Licensing:** Never commit Kaggle CSVs, derived Parquet snapshots, or MLflow SQLite databases to Git, CI, or Docker images.
 
 ## 3. Environment & Testing
-- **Stack:** Local Python 3.13 managed via `uv` (`pyproject.toml`), local MLflow (SQLite), FastAPI + mounted Gradio in Docker, GitHub Actions CI. Databricks Free Edition (serverless) is used strictly for Bronze → Silver → Gold ETL.
+- **Stack:** Local Python 3.13 managed via `uv` (`pyproject.toml`), DuckDB + Parquet for local Bronze → Silver → Gold ETL, local MLflow (SQLite), FastAPI + mounted Gradio in Docker, GitHub Actions CI.
 - **Testing:** Every transformation or feature module in `src/hcrisk/` must have a corresponding unit test in `tests/` verifying schema types, null handling, and zero future leakage (including in-fold fit invariance and label-shuffle sanity checks).
 - **Quality Gates:** Before marking any module complete, run `uv run ruff check .` and `uv run pytest` and report the exact output.
 - **Reference Spec:** Treat `docs/architecture.md` as the source of truth for schema contracts, feature definitions, and the 7-day plan.
