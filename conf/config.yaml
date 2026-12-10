@@ -27,7 +27,7 @@ scorecard:
   pdo: 20
 
 business:
-  lgd: null            # To be supplied by human before Day 5
+  lgd: null            # To be supplied by me before Day 5
   interest_margin: null
   referral_cost: null
   referral_capacity: null
@@ -35,3 +35,59 @@ business:
 monitoring:
   psi_warn: 0.10
   psi_action: 0.25
+
+features:
+  version: v1
+  days_employed_sentinel: 365243
+  days_per_year: 365.25
+  bureau_inquiry_cols:
+    - AMT_REQ_CREDIT_BUREAU_HOUR
+    - AMT_REQ_CREDIT_BUREAU_DAY
+    - AMT_REQ_CREDIT_BUREAU_WEEK
+    - AMT_REQ_CREDIT_BUREAU_MON
+    - AMT_REQ_CREDIT_BUREAU_QRT
+    - AMT_REQ_CREDIT_BUREAU_YEAR
+  categorical:
+    - NAME_EDUCATION_TYPE
+    - NAME_INCOME_TYPE
+  application:
+    - CREDIT_INCOME_RATIO
+    - ANNUITY_INCOME_RATIO
+    - GOODS_CREDIT_RATIO
+    - CREDIT_TERM
+    - EMPLOYED_AGE_RATIO
+    - FLAG_DAYS_EMPLOYED_ANOM
+    - AGE_YEARS
+    - EXT_SOURCE_1
+    - EXT_SOURCE_2
+    - EXT_SOURCE_3
+    - EXT_SOURCE_MEAN
+    - EXT_SOURCE_MIN
+    - NAME_EDUCATION_TYPE
+    - NAME_INCOME_TYPE
+    - REGION_RATING_CLIENT_W_CITY
+    - BUREAU_INQUIRIES_12M
+  bureau:
+    - BUREAU_LOAN_COUNT
+    - BUREAU_ACTIVE_COUNT
+    - BUREAU_CLOSED_COUNT
+    - BUREAU_DEBT_CREDIT_RATIO
+    - BUREAU_MAX_OVERDUE_DAYS
+    - BUREAU_DAYS_SINCE_LAST_CREDIT
+    - BB_WORST_STATUS_12M
+    - HAS_BUREAU_HISTORY
+  internal:
+    - PREV_APP_COUNT
+    - PREV_APPROVAL_RATE
+    - PREV_REFUSAL_RATE
+    - PREV_DAYS_SINCE_LAST_DECISION
+    - PREV_CREDIT_TO_APPLICATION_MEAN
+    - INST_PAYMENT_DIFF_VAR_12M
+    - INST_LATE_RATE_12M
+    - INST_MAX_DPD_12M
+    - INST_UNDERPAYMENT_RATE_12M
+    - POS_MAX_DPD
+    - CC_UTILIZATION_MEAN_12M
+    - CC_UTILIZATION_MAX_12M
+    - CC_MAX_DPD
+    - HAS_INTERNAL_HISTORY
