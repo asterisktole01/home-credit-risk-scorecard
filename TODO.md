@@ -25,10 +25,10 @@
 ## Day 2 — Gold Features & Local Snapshot
 | 👤 Human (You Own) | 🤖 AI Agent (Delegate & Review) |
 |---|---|
-| [ ] Approve final Gold candidate feature list (`gold.model_features` vs `gold.fairness_audit_slice`) | [ ] Implement `src/features/app_features.py` (pure pandas) + `tests/test_app_features.py` |
-| [ ] Spot-check 5 real applicants' aggregates against raw CSVs | [ ] Implement `src/features/aggregations.py` (DuckDB SQL: bureau, R4 installment roll-up, 12m windows, `HAS_*_HISTORY`) |
-| [ ] Run Gold build locally to `data/gold/v1/` | [ ] Implement `src/features/build_gold.py` (1 row per `SK_ID_CURR`, no `TARGET`, `MANIFEST.json`) |
-| [ ] Review diff & merge Day 2 PR | [ ] Implement `src/data/load_data.py` (manifest verification, `load_dev()`, locked `load_holdout()`) |
+| [x] Approve final Gold candidate feature list (`gold.model_features` vs `gold.fairness_audit_slice`) | [x] Implement `src/features/app_features.py` (pure pandas) + `tests/test_app_features.py` |
+| [x] Spot-check 5 real applicants' aggregates against raw CSVs | [x] Implement `src/features/aggregations.py` (DuckDB SQL: bureau, R4 installment roll-up, 12m windows, `HAS_*_HISTORY`) |
+| [x] Run Gold build locally to `data/gold/v1/` | [x] Implement `src/features/build_gold.py` (1 row per `SK_ID_CURR`, no `TARGET`, `MANIFEST.json`) |
+| [x] Review diff & merge Day 2 PR | [x] Implement `src/data/load_data.py` (manifest verification, `load_dev()`, locked `load_holdout()`) |
 
 ---
 
