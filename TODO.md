@@ -35,10 +35,10 @@
 ## Day 3 — Dev-Only EDA & Interpretable WoE Scorecard
 | 👤 Human (You Own) | 🤖 AI Agent (Delegate & Review) |
 |---|---|
-| [ ] Run `eda_dev_only.ipynb`, interpret distributions/IV/monotonic signs, and flag weak or nonsensical features | [ ] Scaffold `notebooks/eda_dev_only.ipynb` wired strictly to `load_data.load_dev()` |
-| [ ] Review WoE bin edges for business sense (including `"No history"` bins) | [ ] Implement `src/models/woe.py` (in-fold monotonic binning + IV report) |
-| [ ] Confirm or adjust scorecard scaling in `conf/config.yaml` (default: 600 pts @ 50:1 odds, PDO 20) | [ ] Implement `src/models/scorecard.py` (LR on WoE + points table) |
-| [ ] Inspect leakage test results and merge Day 3 PR | [ ] Write `tests/test_leakage.py` (in-fold invariance + label-shuffle AUC ≈ 0.50) & `tests/test_woe_scorecard.py` |
+| [x] Run `my_eda.ipynb`, interpret distributions/IV/monotonic signs, and flag weak or nonsensical features | [x] Scaffold `notebooks/my_eda.ipynb` wired strictly to `load_data.load_dev()` |
+| [x] Review WoE bin edges for business sense (including `"No history"` bins) | [x] Implement `src/models/woe.py` (in-fold monotonic binning + IV report) |
+| [x] Confirm or adjust scorecard scaling in `conf/config.yaml` (default: 600 pts @ 50:1 odds, PDO 20) | [x] Implement `src/models/scorecard.py` (LR on WoE + points table) |
+| [ ] Inspect leakage test results and merge Day 3 PR | [x] Write `tests/test_leakage.py` (in-fold invariance + label-shuffle AUC ≈ 0.50) & `tests/test_woe_scorecard.py` |
 
 ---
 
