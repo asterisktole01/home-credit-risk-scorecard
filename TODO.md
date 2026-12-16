@@ -38,24 +38,24 @@
 | [x] Run `my_eda.ipynb`, interpret distributions/IV/monotonic signs, and flag weak or nonsensical features | [x] Scaffold `notebooks/my_eda.ipynb` wired strictly to `load_data.load_dev()` |
 | [x] Review WoE bin edges for business sense (including `"No history"` bins) | [x] Implement `src/models/woe.py` (in-fold monotonic binning + IV report) |
 | [x] Confirm or adjust scorecard scaling in `conf/config.yaml` (default: 600 pts @ 50:1 odds, PDO 20) | [x] Implement `src/models/scorecard.py` (LR on WoE + points table) |
-| [ ] Inspect leakage test results and merge Day 3 PR | [x] Write `tests/test_leakage.py` (in-fold invariance + label-shuffle AUC ≈ 0.50) & `tests/test_woe_scorecard.py` |
+| [x] Inspect leakage test results and merge Day 3 PR | [x] Write `tests/test_leakage.py` (in-fold invariance + label-shuffle AUC ≈ 0.50) & `tests/test_woe_scorecard.py` |
 
 ---
 
 ## Day 4 — Challenger Model, Calibration & MLflow
 | 👤 Human (You Own) | 🤖 AI Agent (Delegate & Review) |
 |---|---|
-| [ ] Approve LightGBM search space and tuning budget (≤30 trials, inner CV, no class reweighting by default) | [ ] Implement `src/models/challenger.py` (LightGBM + inner-CV tuning + `FrozenEstimator` calibration) |
-| [ ] Inspect dev OOF PR-AUC, ROC-AUC, Brier score, and reliability curves in `mlflow ui` | [ ] Implement `src/models/evaluate.py` (metrics + reliability curve data) |
-| [ ] Apply pre-committed Champion rule on dev OOF **before** touching holdout | [ ] Implement `src/models/train.py` (runs both models, logs artifacts/signatures/hashes to local MLflow) |
-| [ ] Review & merge Day 4 PR | [ ] Verify all unit tests + `ruff` pass |
+| [x] Approve LightGBM search space and tuning budget (≤30 trials, inner CV, no class reweighting by default) | [x] Implement `src/models/challenger.py` (LightGBM + inner-CV tuning + `FrozenEstimator` calibration) |
+| [x] Inspect dev OOF PR-AUC, ROC-AUC, Brier score, and reliability curves in `mlflow ui` | [x] Implement `src/models/evaluate.py` (metrics + reliability curve data) |
+| [x] Apply pre-committed Champion rule on dev OOF **before** touching holdout | [x] Implement `src/models/train.py` (runs both models, logs artifacts/signatures/hashes to local MLflow) |
+| [x] Review & merge Day 4 PR | [x] Verify all unit tests + `ruff` pass |
 
 ---
 
 ## Day 5 — Business Cutoffs, Holdout Unlock & Explainability
 | 👤 Human (You Own) | 🤖 AI Agent (Delegate & Review) |
 |---|---|
-| [ ] Supply business parameters in `conf/config.yaml`: `LGD`, interest margin, referral cost, referral capacity | [ ] Add P&L cutoff optimizer (`Cutoff_1`, `Cutoff_2`) on dev OOF to `src/models/evaluate.py` |
+| [x] Supply business parameters in `conf/config.yaml`: `LGD`, interest margin, referral cost, referral capacity | [ ] Add P&L cutoff optimizer (`Cutoff_1`, `Cutoff_2`) on dev OOF to `src/models/evaluate.py` |
 | [ ] **Execute the single locked holdout evaluation** (`unlock=True`) and sign off the `@champion` alias | [ ] Generate holdout evaluation summary & calibration report |
 | [ ] Review and approve plain-English reason-code wording for adverse action / underwriting | [ ] Implement `src/models/explain.py` (points-below-max / raw-margin SHAP → top 4 plain-English reasons) |
 | [ ] Review & merge Day 5 PR | [ ] Implement `src/serving/model.py` (MLflow pyfunc: features → PD → score → tier → reasons) & export `models/champion/` |

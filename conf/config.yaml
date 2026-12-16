@@ -27,10 +27,10 @@ scorecard:
   pdo: 20
 
 business:
-  lgd: null            # To be supplied by me before Day 5
-  interest_margin: null
-  referral_cost: null
-  referral_capacity: null
+  lgd: 0.45
+  interest_margin: 0.08
+  referral_cost: 0.01
+  referral_capacity: 0.15
 
 monitoring:
   psi_warn: 0.10
