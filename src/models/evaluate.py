@@ -1,5 +1,7 @@
 """Credit risk evaluation metrics, reliability curve data, and §6 Champion selection."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from sklearn.calibration import calibration_curve
@@ -9,6 +11,8 @@ from sklearn.metrics import (
     roc_auc_score,
     roc_curve,
 )
+
+from src.data.bronze import load_config
 
 
 def compute_credit_metrics(y_true: np.ndarray, y_prob: np.ndarray) -> dict[str, float]:
@@ -73,3 +77,60 @@ def select_champion(metrics_df: pd.DataFrame) -> tuple[str, str]:
         f"WoE_Scorecard retained per §6 governance rule: LightGBM PR-AUC gain is "
         f"{pr_gain:+.4f} (threshold +0.0100) and Brier delta is {brier_diff:+.5f}.",
     )
+
+
+def compute_tier_pnl(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    cutoff_1: float,
+    cutoff_2: float,
+    config_path: Path = Path("conf/config.yaml"),
+) -> dict[str, float]:
+    """Compute per-applicant expected P&L and tier mix for (cutoff_1, cutoff_2)."""
+    biz = load_config(config_path)["business"]
+    lgd = float(biz["lgd"])
+    margin = float(biz["interest_margin"])
+    ref_cost = float(biz["referral_cost"])
+
+    y_t = np.asarray(y_true, dtype="float64")
+    y_p = np.asarray(y_prob, dtype="float64")
+    approve = y_p < cutoff_1
+    refer = (y_p >= cutoff_1) & (y_p < cutoff_2)
+    decline = y_p >= cutoff_2
+
+    loan_pnl = np.where(y_t == 0, margin, -lgd)
+    total_pnl = float(loan_pnl[approve].sum() + (loan_pnl[refer] - ref_cost).sum())
+    n = float(len(y_t))
+    return {
+        "expected_pnl": round(total_pnl / n, 6),
+        "approve_rate": round(float(approve.mean()), 4),
+        "refer_rate": round(float(refer.mean()), 4),
+        "decline_rate": round(float(decline.mean()), 4),
+    }
+
+
+def optimize_pnl_cutoffs(
+    y_true: np.ndarray,
+    y_prob: np.ndarray,
+    config_path: Path = Path("conf/config.yaml"),
+    grid_size: int = 40,
+) -> dict[str, float]:
+    """Grid-search (Cutoff_1, Cutoff_2) on Dev OOF to maximize P&L within referral capacity."""
+    biz = load_config(config_path)["business"]
+    cap = float(biz["referral_capacity"])
+    y_t = np.asarray(y_true, dtype="float64")
+    y_p = np.asarray(y_prob, dtype="float64")
+
+    grid = np.quantile(y_p, np.linspace(0.05, 0.98, grid_size))
+    best: dict[str, float] | None = None
+
+    for i, c1 in enumerate(grid):
+        for c2 in grid[i:]:
+            res = compute_tier_pnl(y_t, y_p, float(c1), float(c2), config_path)
+            if res["refer_rate"] > cap:
+                continue
+            if best is None or res["expected_pnl"] > best["expected_pnl"]:
+                best = {"cutoff_1": round(float(c1), 5), "cutoff_2": round(float(c2), 5), **res}
+
+    assert best is not None
+    return best

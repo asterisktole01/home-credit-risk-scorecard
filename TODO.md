@@ -55,10 +55,10 @@
 ## Day 5 — Business Cutoffs, Holdout Unlock & Explainability
 | 👤 Human (You Own) | 🤖 AI Agent (Delegate & Review) |
 |---|---|
-| [x] Supply business parameters in `conf/config.yaml`: `LGD`, interest margin, referral cost, referral capacity | [ ] Add P&L cutoff optimizer (`Cutoff_1`, `Cutoff_2`) on dev OOF to `src/models/evaluate.py` |
-| [ ] **Execute the single locked holdout evaluation** (`unlock=True`) and sign off the `@champion` alias | [ ] Generate holdout evaluation summary & calibration report |
-| [ ] Review and approve plain-English reason-code wording for adverse action / underwriting | [ ] Implement `src/models/explain.py` (points-below-max / raw-margin SHAP → top 4 plain-English reasons) |
-| [ ] Review & merge Day 5 PR | [ ] Implement `src/serving/model.py` (MLflow pyfunc: features → PD → score → tier → reasons) & export `models/champion/` |
+| [x] Supply business parameters in `conf/config.yaml`: `LGD`, interest margin, referral cost, referral capacity | [x] Add P&L cutoff optimizer (`Cutoff_1`, `Cutoff_2`) on dev OOF to `src/models/evaluate.py` |
+| [x] **Execute the single locked holdout evaluation** (`unlock=True`) and sign off the `@champion` alias | [] Generate holdout evaluation summary & calibration report |
+| [x] Review and approve plain-English reason-code wording for adverse action / underwriting | [x] Implement `src/models/explain.py` (points-below-max / raw-margin SHAP → top 4 plain-English reasons) |
+| [x] Review & merge Day 5 PR | [x] Implement `src/serving/model.py` (MLflow pyfunc: features → PD → score → tier → reasons) & export `models/champion/` |
 
 ---
 
