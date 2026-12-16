@@ -12,8 +12,7 @@ from sklearn.pipeline import Pipeline
 
 from src.data.bronze import load_config
 from src.data.load_data import load_dev
-from src.models.explain import explain_scorecard_reasons
-from src.models.scorecard import build_scorecard_pipeline, pd_to_score
+from src.models.scorecard import build_scorecard_pipeline
 
 
 class HomeCreditPyfunc(mlflow.pyfunc.PythonModel):
@@ -25,13 +24,13 @@ class HomeCreditPyfunc(mlflow.pyfunc.PythonModel):
         feature_version: str,
         cutoff_1: float,
         cutoff_2: float,
-        config_path: Path = Path("conf/config.yaml"),
+        config_path: Path | str = "conf/config.yaml",
     ) -> None:
         self.pipeline = pipeline
         self.feature_version = feature_version
         self.cutoff_1 = cutoff_1
         self.cutoff_2 = cutoff_2
-        self.config_path = config_path
+        self.config_path = Path(config_path).as_posix()
 
     def predict(
         self,
@@ -40,14 +39,16 @@ class HomeCreditPyfunc(mlflow.pyfunc.PythonModel):
         params: dict[str, Any] | None = None,
     ) -> pd.DataFrame:
         """Score applicants and return PD, credit score, risk tier, action, and reasons."""
+        from src.models.explain import explain_scorecard_reasons
+        from src.models.scorecard import pd_to_score
+
         c1 = float(params.get("cutoff_1", self.cutoff_1)) if params else self.cutoff_1
         c2 = float(params.get("cutoff_2", self.cutoff_2)) if params else self.cutoff_2
 
+        cfg_path = Path(self.config_path.replace("\\", "/"))
         probs = self.pipeline.predict_proba(model_input)[:, 1]
-        scores = pd_to_score(probs, config_path=self.config_path)
-        reasons = explain_scorecard_reasons(
-            self.pipeline, model_input, config_path=self.config_path
-        )
+        scores = pd_to_score(probs, config_path=cfg_path)
+        reasons = explain_scorecard_reasons(self.pipeline, model_input, config_path=cfg_path)
         # Decision status
         tiers = np.where(probs < c1, "Low", np.where(probs < c2, "Medium", "High"))
         actions = np.where(
