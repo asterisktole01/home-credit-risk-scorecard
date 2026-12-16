@@ -65,7 +65,7 @@
 ## Day 6 — Monitoring, FastAPI + Gradio & Docker
 | 👤 Human (You Own) | 🤖 AI Agent (Delegate & Review) |
 |---|---|
-| [ ] Review PSI (score), CSI (features) on `application_test`, and Disparate Impact (`AIR >= 0.80`) audit results | [ ] Implement `src/models/monitoring.py` (frozen dev bins for PSI/CSI + fairness audit) & `tests/test_monitoring.py` |
+| [ ] Review PSI (score), CSI (features) on `application_test`, and Disparate Impact (`AIR >= 0.80`) audit results | [x] Implement `src/models/monitoring.py` (frozen dev bins for PSI/CSI + fairness audit) & `tests/test_monitoring.py` |
 | [ ] Click-test the Gradio UI with `application_test` batch CSV (cutoff sliders, tier mix, applicant drill-down) | [ ] Implement `src/serving/schemas.py`, `src/app/main.py` (FastAPI + mounted Gradio), and `src/app/ui.py` |
 | [ ] Capture UI screenshots for `README.md` | [ ] Write `tests/test_api.py` (schema contract, `/health`, offline↔API parity `\|ΔPD\| < 1e-9`) |
 | [ ] Verify local `docker run` with mounted Gold snapshot and merge Day 6 PR | [ ] Write `Dockerfile` (`python:3.13-slim`, `libgomp1`, non-root user, `models/champion/` baked in) |
