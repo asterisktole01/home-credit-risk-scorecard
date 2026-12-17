@@ -51,7 +51,7 @@ def _load_serving_state(config_path: Path) -> dict[str, Any]:
     history_df = (
         pd.read_parquet(gold_pq, columns=["SK_ID_CURR"] + history_cols).set_index("SK_ID_CURR")
         if gold_pq.exists()
-        else pd.DataFrame(columns=history_cols)
+        else pd.DataFrame(columns=["SK_ID_CURR"] + history_cols).set_index("SK_ID_CURR")
     )
 
     return {

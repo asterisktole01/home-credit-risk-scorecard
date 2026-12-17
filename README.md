@@ -20,7 +20,7 @@ Estimate a **calibrated Probability of Default (PD)** for mass retail loan appli
 
 ## 2. Data Understanding
 - **8 Relational Tables (`data/raw/`):** `application_train` (307,511 rows), `application_test` (48,744 rows), `bureau`, `bureau_balance`, `previous_application`, `installments_payments`, `POS_CASH_balance`, and `credit_card_balance`.
-- **Key Findings (`notebooks/my_eda.ipynb`, Dev 80% split only):**
+- **Key Findings (`notebooks/eda.ipynb`, Dev 80% split only):**
   - **Target Prevalence:** `8.07%` default rate.
   - **Thin-File Signal:** Missingness in `HAS_BUREAU_HISTORY` and `HAS_INTERNAL_HISTORY` carries statistically significant risk differences—zero-filling would conflate `"no history"` with `"0"` and bias the scorecard.
   - **Domain Anomalies:** `DAYS_EMPLOYED == 365243` (~18% of applicants) represents pensioners/unemployed and is isolated via `FLAG_DAYS_EMPLOYED_ANOM`.
