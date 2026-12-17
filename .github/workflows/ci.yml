@@ -7,13 +7,86 @@ on:
     branches: [main]
 
 jobs:
-  quality:
+  ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.13
+        uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
-      - run: uv sync --frozen
-      - run: uv run ruff check .
-      - run: uv run pytest
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run Ruff linter
+        run: uv run ruff check .
+
+      - name: Run pytest suite
+        run: uv run pytest
+
+      - name: Verify zero Kaggle/Parquet/DB files tracked in Git
+        run: |
+          if git ls-files | grep -E '\.(csv|parquet|db)$'; then
+            echo "Data licensing violation: data or DB file tracked in Git!"
+            exit 1
+          fi
+
+      - name: Build Docker image
+        run: docker build -t home-credit-scorecard .
+
+      - name: Start container and run smoke test (/health + synthetic /score)
+        run: |
+          docker run -d --name smoke-app -p 8000:8000 home-credit-scorecard
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health > /tmp/health.json 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          cat /tmp/health.json
+          python3 - <<'PY'
+          import json, urllib.request
+
+          health = json.loads(open("/tmp/health.json", encoding="utf-8").read())
+          assert health["status"] == "ok" and health["model_loaded"] is True, health
+
+          cols = [
+              "SK_ID_CURR", "AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY",
+              "AMT_GOODS_PRICE", "DAYS_BIRTH", "DAYS_EMPLOYED",
+              "EXT_SOURCE_1", "EXT_SOURCE_2", "EXT_SOURCE_3",
+              "NAME_EDUCATION_TYPE", "NAME_INCOME_TYPE", "REGION_RATING_CLIENT_W_CITY",
+              "AMT_REQ_CREDIT_BUREAU_HOUR", "AMT_REQ_CREDIT_BUREAU_DAY",
+              "AMT_REQ_CREDIT_BUREAU_WEEK", "AMT_REQ_CREDIT_BUREAU_MON",
+              "AMT_REQ_CREDIT_BUREAU_QRT", "AMT_REQ_CREDIT_BUREAU_YEAR",
+          ]
+          rows = [
+              "900001,150000,450000,22500,400000,-14610,-1825,0.6,0.7,0.5,Higher education,Working,2,0,0,0,0,1,2",
+              "900002,80000,320000,19000,300000,-21915,365243,,0.25,,Secondary / secondary special,Pensioner,3,,,,,,",
+          ]
+          with open("/tmp/smoke.csv", "w", encoding="utf-8") as fh:
+              fh.write(",".join(cols) + "\n" + "\n".join(rows) + "\n")
+          PY
+
+          curl -fsS -F "file=@/tmp/smoke.csv;type=text/csv" http://127.0.0.1:8000/score > /tmp/score.json
+          cat /tmp/score.json
+          python3 - <<'PY'
+          import json
+          scored = json.loads(open("/tmp/score.json", encoding="utf-8").read())
+          assert len(scored) == 2, scored
+          assert {r["SK_ID_CURR"] for r in scored} == {900001, 900002}
+          assert all(0.0 < r["calibrated_pd"] < 1.0 for r in scored)
+          print("\nContainer smoke test passed!")
+          PY
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker logs smoke-app || true
+
+      - name: Clean up container
+        if: always()
+        run: docker rm -f smoke-app || true

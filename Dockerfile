@@ -18,7 +18,7 @@ COPY conf/ ./conf/
 COPY src/ ./src/
 COPY models/champion/ ./models/champion/
 
-RUN useradd --create-home appuser && chown -R appuser:appuser /app
+RUN useradd --create-home appuser
 USER appuser
 
 EXPOSE 8000

@@ -2,6 +2,7 @@
 
 import io
 import json
+import pathlib
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,16 @@ from src.serving.schemas import (
     HealthResponse,
     validate_uploaded_application,
 )
+
+
+def _load_model_portably(model_path: Path) -> Any:
+    """Load a Windows-exported MLflow model on Linux by mapping WindowsPath to PosixPath."""
+    windows_path = pathlib.WindowsPath
+    try:
+        pathlib.WindowsPath = pathlib.PosixPath
+        return mlflow.pyfunc.load_model(str(model_path))
+    finally:
+        pathlib.WindowsPath = windows_path
 
 
 def _load_serving_state(config_path: Path) -> dict[str, Any]:
@@ -45,7 +56,7 @@ def _load_serving_state(config_path: Path) -> dict[str, Any]:
 
     return {
         "config_path": config_path,
-        "model": mlflow.pyfunc.load_model(str(champ_dir)),
+        "model": _load_model_portably(champ_dir),
         "feature_version": str(meta["feature_version"]),
         "cutoff_1": float(meta["cutoff_1"]),
         "cutoff_2": float(meta["cutoff_2"]),
